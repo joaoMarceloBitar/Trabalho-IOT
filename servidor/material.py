@@ -22,14 +22,14 @@ async def gerar(transcricao, modelo, titulos_anteriores):
         f"<transcricao>\n{transcricao}\n</transcricao>"
     )
 
-    cliente = AsyncOpenAI(base_url=ENDERECO_OPENROUTER, api_key=chave)
-    resposta = await cliente.chat.completions.create(
-        model=modelo,
-        messages=[
-            {"role": "system", "content": PROMPT_SISTEMA},
-            {"role": "user", "content": pedido},
-        ],
-    )
+    async with AsyncOpenAI(base_url=ENDERECO_OPENROUTER, api_key=chave) as cliente:
+        resposta = await cliente.chat.completions.create(
+            model=modelo,
+            messages=[
+                {"role": "system", "content": PROMPT_SISTEMA},
+                {"role": "user", "content": pedido},
+            ],
+        )
 
     if not resposta.choices:
         motivo = getattr(resposta, "error", None) or "sem detalhes"
