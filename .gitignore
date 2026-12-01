@@ -1,0 +1,5 @@
+servidor/.venv/
+__pycache__/
+*.pyc
+servidor/.env
+servidor/dados/
