@@ -1,7 +1,64 @@
 # TRABALHO IOT
-### Speaker para produção de material didático automático
 
-#### A ideia principal é usar o ESP32 junto com um captador de audio(simulado no projeto pelo potenciômetro) para enviar o som para um servidor que converte o som analógico em texto, e acopla a um system prompt usado por uma LLM para produzir material didático de forma automática de acordo com o que foi falado
+## Identificação
+
+- **Projeto:** Speaker para produção de material didático automático
+- **Integrantes:**
+  - João Marcelo Bitar Duarte
+- **Entrega:** online pelo Blackboard, 01/12
+
+---
+
+## Descrição
+
+O projeto é um gravador de aula conectado à internet. O professor aperta um botão no dispositivo para começar a gravar a explicação de um assunto e aperta de novo para parar. O áudio vai para um servidor, que transforma a fala em texto e, a partir desse texto, gera automaticamente uma página de estudo para os alunos.
+
+**Objetivo:** transformar o que o professor fala em sala em material didático, sem que ele precise escrever nada.
+
+**Utilidade:**
+
+- Os alunos recebem, logo depois da explicação, um resumo organizado com os conceitos, exemplos, um glossário e um teste com correção automática.
+- Quem faltou ou se distraiu tem como recuperar o conteúdo.
+- O professor controla o que vira material: só é gravado o que ele escolhe, apertando o botão.
+
+---
+
+## Componentes e ferramentas
+
+### Componentes (simulados no Wokwi)
+
+| Componente | Ligação no ESP32 | Função |
+|---|---|---|
+| ESP32 DevKitC V4 | — | Placa de desenvolvimento com Wi-Fi: lê o microfone, controla os LEDs e envia o áudio |
+| Potenciômetro | SIG no GPIO 34, VCC no 3V3, GND no GND | Faz o papel do microfone analógico (o Wokwi não tem microfone): gera uma tensão de 0 a 3,3 V que o ESP32 lê |
+| LED vermelho + resistor de 220 Ω | GPIO 2 | Aceso enquanto grava |
+| LED verde + resistor de 220 Ω | GPIO 18 | Aceso quando conectado ao servidor; pisca enquanto conecta |
+| LED amarelo + resistor de 220 Ω | GPIO 19 | Acende quando o microfone capta som |
+| Botão | GPIO 4 e GND | Começa e para a gravação |
+
+### Ferramentas
+
+| Ferramenta | Uso no projeto |
+|---|---|
+| [Wokwi](https://wokwi.com/) | Simulador do ESP32 e do circuito |
+| Arduino (C++) + biblioteca WebSockets (Markus Sattler) | Programa do ESP32 |
+| Python 3 + biblioteca `websockets` | Servidor que recebe o áudio |
+| Whisper (biblioteca `faster-whisper`) | Transforma a fala em texto, rodando no próprio computador |
+| OpenRouter + NVIDIA Nemotron 3.5 Super (gratuito) | Modelo de IA que gera o material didático a partir do texto |
+| ngrok | Cria um endereço público para o Wokwi, que roda na internet, alcançar o servidor no computador |
+
+---
+
+## Funcionamento
+
+1. **Gravar:** o professor aperta o botão. O ESP32 avisa o servidor que uma gravação começou e passa a ler o microfone 16 mil vezes por segundo. A cada 512 leituras (32 milésimos de segundo de som), envia um pacote pela internet usando WebSocket.
+2. **Receber e transcrever:** o servidor salva o áudio num arquivo `.wav` e, a cada 30 segundos de áudio, usa o Whisper para transformar a fala em texto.
+3. **Gerar o material:** quando o professor aperta o botão de novo, o servidor termina a transcrição e, se houver pelo menos 50 palavras, envia o texto para o modelo de IA junto com as instruções do arquivo `prompt.txt`. O modelo devolve uma página HTML com resumo, explicação dos conceitos, diagrama, glossário e um teste com correção automática.
+4. **Indicar o estado:** durante todo o processo, os LEDs mostram se o ESP32 está conectado (verde), gravando (vermelho) e captando som (amarelo).
+
+```
+[microfone] → ESP32 → Wi-Fi → ngrok → servidor → Whisper (texto) → IA (material HTML)
+```
 
 ---
 
@@ -15,21 +72,22 @@ O ESP32 roda simulado no Wokwi e manda o áudio para o servidor, que roda no seu
 
 ### 1. Ligar o servidor
 
-Abra um terminal na pasta do projeto e rode:
+Abra um terminal (PowerShell) na pasta do projeto e rode, uma única vez, para instalar:
 
 ```
 cd servidor
 python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
+.venv\Scripts\python -m pip install -r requirements.txt
 copy .env.example .env
 ```
 
-Crie uma chave em [openrouter.ai/keys](https://openrouter.ai/keys), abra o arquivo `servidor/.env` e coloque a chave na linha `OPENROUTER_API_KEY=`. Depois ligue o servidor:
+Crie uma chave em [openrouter.ai/keys](https://openrouter.ai/keys), abra o arquivo `servidor/.env` e coloque a chave na linha `OPENROUTER_API_KEY=`. Depois ligue o servidor, sempre de dentro da pasta `servidor`:
 
 ```
-python servidor.py
+.venv\Scripts\python servidor.py
 ```
+
+O `.venv\Scripts\python` usa o Python do ambiente do projeto, onde as bibliotecas foram instaladas. Rodar só `python servidor.py`, sem ele, dá o erro `No module named ...`.
 
 Na primeira vez o servidor baixa o modelo do Whisper (cerca de 150 MB). Ele está pronto quando aparece `Servidor rodando na porta 8000`.
 
@@ -47,9 +105,9 @@ Na primeira vez o servidor baixa o modelo do Whisper (cerca de 150 MB). Ele est�
    ```cpp
    const char* SERVIDOR = "SEU-DOMINIO";
    ```
-3. Clique no botão verde ▶ e espere o LED verde ficar aceso. Pode levar até 1 minuto. Se o monitor serial ficar parado em `Conectando no Wi-Fi.....` por mais de 1 minuto, pare e inicie a simulação de novo: é uma instabilidade do próprio Wokwi.
+3. Clique no botão verde ▶ e espere o LED verde ficar aceso. Pode levar até 1 minuto. Se o LED verde continuar piscando por mais de 1 minuto, pare e inicie a simulação de novo: é uma instabilidade do próprio Wokwi.
 
-Quando o ESP32 conecta, o terminal do servidor mostra `Dispositivo conectado`.
+Quando o ESP32 conecta, o monitor serial do Wokwi mostra `conectado ao servidor` e o terminal do servidor mostra `Dispositivo conectado`.
 
 ### 4. Gravar
 
@@ -65,7 +123,7 @@ Os LEDs mostram o que está acontecendo:
 
 O que conferir:
 
-- **No Wokwi**, depois de apertar o botão: `>> Gravação INICIADA` e, a cada 2 segundos, `Volume [....] | enviado: X KB`.
+- **No Wokwi**, depois de apertar o botão: `--gravando` e, a cada 2 segundos, `Volume [....] | enviado: X KB`. Ao apertar de novo: `--gravação encerrada`.
 - **No servidor**: `Gravação iniciada: <data-hora>.wav`. Ao apertar o botão de novo: `Gravação encerrada (N s)`.
 - **Em `servidor/dados/`**: um arquivo `.wav` para cada gravação.
 
@@ -83,8 +141,7 @@ O Wokwi não tem microfone, então a voz é testada com o `enviar_audio.py`. Ele
 Com o servidor ligado, abra outro terminal na pasta `servidor` e rode:
 
 ```
-.venv\Scripts\activate
-python enviar_audio.py exemplos/aula_mqtt.mp3 --velocidade 4
+.venv\Scripts\python enviar_audio.py exemplos\aula_mqtt.mp3 --velocidade 4
 ```
 
 O `--velocidade 4` envia 4 vezes mais rápido que o tempo real. Sem ele, os 82 segundos do exemplo levam 82 segundos.
@@ -112,6 +169,17 @@ Os modelos gratuitos do OpenRouter têm um limite de pedidos por dia e podem fic
 
 ---
 
+## Evidências
+
+**Vídeo de demonstração do circuito:** https://drive.google.com/file/d/1lvoSfpLF2uIEJPPYeElSRip2i7yczrhv/view?usp=sharing
+
+**Projeto no Wokwi:** https://wokwi.com/projects/482246146577462273
+
+### Foto de artefato gerado a partir do exemplo em audio
+![Material didático gerado a partir do áudio de exemplo](image.png)
+
+---
+
 ## Arquivos do projeto
 
 | Arquivo | O que faz |
@@ -123,6 +191,7 @@ Os modelos gratuitos do OpenRouter têm um limite de pedidos por dia e podem fic
 | `servidor/enviar_audio.py` | Envia um arquivo de áudio como se fosse o ESP32, para testar a voz |
 | `servidor/exemplos/aula_mqtt.mp3` | Áudio de exemplo para o teste |
 | `servidor/.env.example` | Modelo do arquivo de configuração (`.env`) |
-| `servidor/dados/` | Criada ao rodar: guarda os `.wav`, `.txt` e `.html` de cada gravação |
+| `servidor/dados/` | Criada ao rodar: guarda os `.wav`, `.txt` e `.html` de cada gravação (não vai para o Git) |
+| `image.png` | Foto de um material gerado, usada nas evidências |
 
-O código do ESP32 e o circuito ficam no [projeto do Wokwi](https://wokwi.com/projects/482246146577462273).
+O código do ESP32 está na seção [Código-fonte](#código-fonte-sketch) e, junto com o circuito, no [projeto do Wokwi](https://wokwi.com/projects/482246146577462273).
