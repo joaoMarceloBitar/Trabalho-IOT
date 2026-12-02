@@ -180,6 +180,26 @@ Os modelos gratuitos do OpenRouter têm um limite de pedidos por dia e podem fic
 
 ---
 
+## Resultados obtidos
+
+**Funcionou:**
+
+- ✅ O ESP32 simulado conecta ao servidor pela internet e envia o áudio.
+- ✅ O botão liga e desliga a gravação, e os LEDs mostram o estado certo.
+- ✅ O servidor salva o áudio sem perder nenhum dado.
+- ✅ O Whisper transcreveu a aula de exemplo com 7% de palavras erradas, quase todas em siglas.
+- ✅ A IA gerou o material em 1 a 2 minutos, com resumo, glossário e quiz, e corrigiu as siglas erradas.
+
+**Não deu para testar, por falta de microfone:**
+
+O Wokwi não tem microfone, e o potenciômetro gera um valor parado, não som. Por isso, **nenhuma voz de verdade passou pelo ESP32**. A voz foi testada mandando um arquivo de áudio direto para o servidor, pulando o hardware. Ficou sem testar:
+
+- a qualidade do som captado por um microfone real, com o barulho de uma sala de aula;
+- a transcrição com a voz de um professor, já que o teste usou voz sintética;
+- o efeito de o ESP32 perder parte do áudio enquanto envia (cerca de 30% no simulador).
+
+---
+
 ## Arquivos do projeto
 
 | Arquivo | O que faz |
